@@ -1,4 +1,4 @@
-# enginex-rbconvert
+# enginetoo
 
 Standalone CLI tool that converts a Rekordbox-prepared USB/SD drive into an Engine DJ library, while keeping the Rekordbox export intact.
 
@@ -50,23 +50,23 @@ cd enginetoo
 Build a native binary on the same OS/arch:
 
 ```sh
-go build -trimpath -ldflags="-s -w" -o enginetoo ./cmd/enginex-rbconvert
+go build -trimpath -ldflags="-s -w" -o enginetoo ./cmd/enginetoo
 ```
 
 Cross-compile (from macOS/Linux/Windows shell with Go installed):
 
 ```sh
 # Windows (x64)
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo.exe ./cmd/enginex-rbconvert
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo.exe ./cmd/enginetoo
 
 # macOS Apple Silicon
-GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-darwin-arm64 ./cmd/enginex-rbconvert
+GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-darwin-arm64 ./cmd/enginetoo
 
 # macOS Intel
-GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-darwin-amd64 ./cmd/enginex-rbconvert
+GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-darwin-amd64 ./cmd/enginetoo
 
 # Linux (x64)
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-linux-amd64 ./cmd/enginex-rbconvert
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-linux-amd64 ./cmd/enginetoo
 ```
 
 Notes:
@@ -76,7 +76,7 @@ Notes:
 
 ```powershell
 $env:GOOS="windows"; $env:GOARCH="amd64"; $env:CGO_ENABLED="0"
-go build -trimpath -ldflags="-s -w" -o enginetoo.exe ./cmd/enginex-rbconvert
+go build -trimpath -ldflags="-s -w" -o enginetoo.exe ./cmd/enginetoo
 ```
 
 ## Run without building a binary (Go installed)
@@ -84,13 +84,13 @@ go build -trimpath -ldflags="-s -w" -o enginetoo.exe ./cmd/enginex-rbconvert
 You can run directly from source:
 
 ```sh
-go run ./cmd/enginex-rbconvert --drive "/Volumes/REKORDBOX"
+go run ./cmd/enginetoo --drive "/Volumes/REKORDBOX"
 ```
 
 Windows PowerShell:
 
 ```powershell
-go run ./cmd/enginex-rbconvert --drive E:```
+go run ./cmd/enginetoo --drive E:```
 
 ## Run on macOS
 

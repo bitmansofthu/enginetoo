@@ -62,7 +62,7 @@ func Convert(ctx context.Context, opt Options) (Result, error) {
 	res.Playlists = len(view.Playlists)
 	log.Printf("tracks: %d, playlists: %d", len(view.Tracks), len(view.Playlists))
 
-	tmpRoot, err := os.MkdirTemp("", "enginex-rbconvert-*")
+	tmpRoot, err := os.MkdirTemp("", "enginetoo-*")
 	if err != nil {
 		return res, err
 	}

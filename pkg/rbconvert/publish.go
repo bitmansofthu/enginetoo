@@ -12,7 +12,7 @@ func publish(tmpRoot, mount string) error {
 	if err := os.MkdirAll(engineLib, 0o755); err != nil {
 		return fmt.Errorf("create Engine Library: %w", err)
 	}
-	stage := filepath.Join(engineLib, ".enginex-rbconvert-stage")
+	stage := filepath.Join(engineLib, ".enginetoo-stage")
 	_ = os.RemoveAll(stage)
 	if err := os.MkdirAll(stage, 0o755); err != nil {
 		return fmt.Errorf("create staging dir: %w", err)

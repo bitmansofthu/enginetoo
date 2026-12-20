@@ -24,7 +24,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "builds a fresh Engine Library in a temporary directory, then replaces only\n")
 		fmt.Fprintf(os.Stderr, "Engine Library/Database2 and Engine Library/Artwork on the drive.\n")
 		fmt.Fprintf(os.Stderr, "PIONEER/rekordbox files are never modified, so Rekordbox and Engine can coexist.\n\n")
-		fmt.Fprintf(os.Stderr, "Usage:\n  enginex-rbconvert --drive <path> [--pdb] [--keep-temp]\n\n")
+		fmt.Fprintf(os.Stderr, "Usage:\n  enginetoo --drive <path> [--pdb] [--keep-temp]\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
