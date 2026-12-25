@@ -18,7 +18,7 @@ var writableOpens = map[string]string{
 	"pkg/enginedb/mirror.go":        "the job's own next library (.rb-next.db), a window's only under the volume lock",
 	"pkg/dbhealer/db.go":            "the healer's opener: for writing only inside healMountContext, which holds the volume's lock; CheckCopy opens the hook's stage copy",
 	"pkg/dbhealer/reserve.go":       "the reserve rebuild: the volume's lock and its own exclusive hold; the other open is the rebuilt copy",
-	"pkg/analyzer/library.go":       "the stream download import: its caller, pkg/webui/jobs.go, takes the volume's lock around each import",
+	"pkg/rbconvert/build.go":        "the standalone converter's temporary build database, not a volume's library",
 	"pkg/rekordbox/sqlite_write.go": "the plain copy of a rekordbox export on /data, not an Engine library; written by a cue write-back pass, which holds the volume's lock",
 }
 
@@ -79,11 +79,17 @@ func TestEveryWritableDatabaseOpenIsAccountedFor(t *testing.T) {
 	}
 	for f := range writableOpens {
 		if len(found[f]) == 0 {
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(f))); err != nil {
+				continue // file belongs to EngineX packages outside this standalone extract
+			}
 			t.Errorf("%s is on the list and opens no database for writing any more: take it off", f)
 		}
 	}
 	for _, f := range lockedWriters {
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		if os.IsNotExist(err) {
+			continue // file belongs to EngineX packages outside this standalone extract
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

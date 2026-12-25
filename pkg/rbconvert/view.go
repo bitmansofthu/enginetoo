@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/Cd1s/EngineX-OS/pkg/compat"
@@ -52,7 +53,7 @@ func buildView(libs []*rekordbox.Library) (*view, error) {
 			seenPath[key] = idx
 			v.index[t.ID] = idx
 		}
-		// playlists: take from first library that has them; if multiple, append non-duplicate names? 
+		// playlists: take from first library that has them; if multiple, append non-duplicate names?
 		// With our selection logic we usually have one lib.
 		if len(v.Playlists) == 0 && len(lib.Playlists) > 0 {
 			v.Playlists = append(v.Playlists, lib.Playlists...)
@@ -76,12 +77,16 @@ func mergePlaylists(base, extra []rekordbox.Playlist) []rekordbox.Playlist {
 	// offset extra IDs to avoid collision
 	maxID := uint32(0)
 	for _, p := range base {
-		if p.ID > maxID { maxID = p.ID }
+		if p.ID > maxID {
+			maxID = p.ID
+		}
 	}
 	off := maxID + 1000
 	for _, p := range extra {
 		p.ID += off
-		if p.ParentID != 0 { p.ParentID += off }
+		if p.ParentID != 0 {
+			p.ParentID += off
+		}
 		base = append(base, p)
 	}
 	return base
@@ -127,8 +132,12 @@ func sortPlaylists(pl []rekordbox.Playlist) []rekordbox.Playlist {
 	out := append([]rekordbox.Playlist(nil), pl...)
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		if a.ParentID != b.ParentID { return a.ParentID < b.ParentID }
-		if a.SortOrder != b.SortOrder { return a.SortOrder < b.SortOrder }
+		if a.ParentID != b.ParentID {
+			return a.ParentID < b.ParentID
+		}
+		if a.SortOrder != b.SortOrder {
+			return a.SortOrder < b.SortOrder
+		}
 		return a.ID < b.ID
 	})
 	return out

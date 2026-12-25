@@ -9,13 +9,11 @@ import (
 	"path/filepath"
 
 	"github.com/Cd1s/EngineX-OS/pkg/compat"
-	"github.com/Cd1s/EngineX-OS/pkg/enginedb"
-	"github.com/Cd1s/EngineX-OS/pkg/rekordbox"
 	_ "modernc.org/sqlite"
 )
 
 type Options struct {
-	Drive   string
+	Drive    string
 	ForcePDB bool
 	KeepTemp bool
 }

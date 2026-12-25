@@ -1,19 +1,21 @@
 package rbconvert
 
 import (
-	"os"
 	"context"
 	"crypto/sha1"
 	"database/sql"
+	"encoding/base64"
 	"fmt"
 	"log"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/Cd1s/EngineX-OS/pkg/compat"
 	"github.com/Cd1s/EngineX-OS/pkg/enginedb"
 	"github.com/Cd1s/EngineX-OS/pkg/rbstate"
+	"github.com/Cd1s/EngineX-OS/pkg/rekordbox"
 	_ "modernc.org/sqlite"
 )
 
@@ -77,12 +79,16 @@ func orderPlaylists(pl []rekordbox.Playlist) []rekordbox.Playlist {
 	out := append([]rekordbox.Playlist(nil), pl...)
 	// stable topological-ish sort by parent depth
 	byID := map[uint32]rekordbox.Playlist{}
-	for _, p := range out { byID[p.ID] = p }
+	for _, p := range out {
+		byID[p.ID] = p
+	}
 	depth := func(id uint32) int {
 		d := 0
 		for i := 0; i < 100; i++ {
 			p, ok := byID[id]
-			if !ok || p.ParentID == 0 { return d }
+			if !ok || p.ParentID == 0 {
+				return d
+			}
 			d++
 			id = p.ParentID
 		}
@@ -90,15 +96,21 @@ func orderPlaylists(pl []rekordbox.Playlist) []rekordbox.Playlist {
 	}
 	sortSliceStable(out, func(a, b rekordbox.Playlist) bool {
 		da, db := depth(a.ID), depth(b.ID)
-		if da != db { return da < db }
-		if a.ParentID != b.ParentID { return a.ParentID < b.ParentID }
-		if a.SortOrder != b.SortOrder { return a.SortOrder < b.SortOrder }
+		if da != db {
+			return da < db
+		}
+		if a.ParentID != b.ParentID {
+			return a.ParentID < b.ParentID
+		}
+		if a.SortOrder != b.SortOrder {
+			return a.SortOrder < b.SortOrder
+		}
 		return a.ID < b.ID
 	})
 	return out
 }
 
-func sortSliceStable[T any](s []T, less func(a,b T) bool) {
+func sortSliceStable[T any](s []T, less func(a, b T) bool) {
 	// simple insertion sort stable for small N; playlists usually small
 	for i := 1; i < len(s); i++ {
 		j := i
@@ -203,35 +215,56 @@ func dsn(path string, rawQuery string) string {
 
 func writePerformance(tx *sql.Tx, id int64, t rekordbox.Track, built *rbstate.Staged, p enginedb.Performance) error {
 	bpm := built.Facts.BPM
-	if bpm == 0 { bpm = t.BPM }
-	if bpm >= 499.5 { bpm = 0 }
+	if bpm == 0 {
+		bpm = t.BPM
+	}
+	if bpm >= 499.5 {
+		bpm = 0
+	}
 	_, err := tx.Exec(`UPDATE PerformanceData SET trackData=?,overviewWaveFormData=?,beatData=?,quickCues=?,loops=?,thirdPartySourceId=NULL,activeOnLoadLoops=? WHERE trackId=?`,
 		p.TrackData, p.Overview, p.Beats, p.QuickCues, p.Loops, p.ActiveLoops, id)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	_, err = tx.Exec(`UPDATE Track SET isAnalyzed=?, bpm=CASE WHEN ?2>0 THEN ?2 ELSE bpm END, bpmAnalyzed=CASE WHEN ?3>0 THEN ?3 ELSE bpmAnalyzed END WHERE id=?4`,
 		boolToInt(p.Complete), int(bpm+0.5), bpm, id)
 	return err
 }
 
-func boolToInt(v bool) int { if v { return 1 }; return 0 }
+func boolToInt(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
+}
 
 func putArtworkTx(tx *sql.Tx, artDir string, cache map[[sha1.Size]byte]int64, trackID int64, image []byte) error {
-	if len(image) == 0 { return nil }
+	if len(image) == 0 {
+		return nil
+	}
 	h := sha1.Sum(image)
 	sum := h[:]
 	artID, ok := cache[h]
 	if !ok {
 		// write file
 		name := base64.RawURLEncoding.EncodeToString(sum) + ".jpg"
-		if err := os.MkdirAll(artDir, 0o755); err != nil { return err }
-		if err := os.WriteFile(filepath.Join(artDir, name), image, 0o644); err != nil { return err }
+		if err := os.MkdirAll(artDir, 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(artDir, name), image, 0o644); err != nil {
+			return err
+		}
 		// insert or find
 		err := tx.QueryRow(`SELECT id FROM AlbumArt WHERE hash=? LIMIT 1`, sum).Scan(&artID)
 		if err == sql.ErrNoRows {
 			res, err2 := tx.Exec(`INSERT INTO AlbumArt(hash,albumArt) VALUES(?,?)`, sum, image)
-			if err2 != nil { return err2 }
+			if err2 != nil {
+				return err2
+			}
 			artID, err = res.LastInsertId()
-			if err != nil { return err }
+			if err != nil {
+				return err
+			}
 		} else if err != nil {
 			return err
 		}
@@ -243,10 +276,14 @@ func putArtworkTx(tx *sql.Tx, artDir string, cache map[[sha1.Size]byte]int64, tr
 
 func integrityCheck(ctx context.Context, dbPath string) error {
 	db, err := sql.Open("sqlite", dsn(dbPath, "mode=ro"))
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer db.Close()
 	var res string
-	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&res); err != nil { return err }
+	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&res); err != nil {
+		return err
+	}
 	if strings.TrimSpace(strings.ToLower(res)) != "ok" {
 		return fmt.Errorf("integrity_check: %s", res)
 	}

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/Cd1s/EngineX-OS/pkg/compat"
@@ -16,7 +15,7 @@ import (
 type sourceKind string
 
 const (
-	kindPDB       sourceKind = "pdb"
+	kindPDB        sourceKind = "pdb"
 	kindOneLibrary sourceKind = "onelibrary"
 )
 
