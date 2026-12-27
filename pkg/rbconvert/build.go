@@ -121,7 +121,7 @@ func sortSliceStable[T any](s []T, less func(a, b T) bool) {
 	}
 }
 
-func applyPerformance(ctx context.Context, r *compat.Resolver, mount, tmpRoot, dbDir, artDir, libraryUUID string, v *view, ids []int64) (degraded, artN, ovN int, err error) {
+func applyPerformance(ctx context.Context, r *compat.Resolver, mount, tmpRoot, dbDir, artDir, libraryUUID string, v *view, ids []int64, progress func(done, total int)) (degraded, artN, ovN int, err error) {
 	dbPath := filepath.Join(dbDir, "m.db")
 	db, err := sql.Open("sqlite", dsn(dbPath, "_pragma=busy_timeout(5000)&_pragma=journal_mode(DELETE)&_pragma=synchronous(FULL)"))
 	if err != nil {
@@ -147,6 +147,9 @@ func applyPerformance(ctx context.Context, r *compat.Resolver, mount, tmpRoot, d
 		}
 		if i%250 == 0 {
 			log.Printf("processing %d/%d", i, len(v.Tracks))
+		}
+		if progress != nil {
+			progress(i, len(v.Tracks))
 		}
 		src, err := enginedb.StatTrack(ctx, r, te.Track)
 		built := (*rbstate.Staged)(nil)

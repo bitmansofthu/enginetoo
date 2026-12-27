@@ -25,7 +25,7 @@ type sourceFile struct {
 	path string
 }
 
-func selectAndRead(ctx context.Context, r *compat.Resolver, mount string, forcePDB bool) ([]*rekordbox.Library, string, error) {
+func selectAndRead(ctx context.Context, r *compat.Resolver, mount string, opt Options) ([]*rekordbox.Library, string, error) {
 	pdb, pdbErr := findFile(r, []string{"PIONEER/rekordbox/export.pdb"})
 	one, oneErr := findFile(r, []string{"PIONEER/rekordbox/exportLibrary.db", "PIONEER/rekordbox/exportOneLibrary.db"})
 	if pdbErr != nil {
@@ -37,7 +37,19 @@ func selectAndRead(ctx context.Context, r *compat.Resolver, mount string, forceP
 
 	var selected []sourceFile
 	switch {
-	case forcePDB:
+	case opt.Source == SourceDeviceLibrary:
+		if pdb == nil {
+			return nil, "", fmt.Errorf("Device Library (export.pdb) was not found on %s", mount)
+		}
+		selected = []sourceFile{{kind: kindPDB, rel: pdb.rel, path: pdb.path}}
+	case opt.Source == SourceOneLibrary:
+		if one == nil {
+			return nil, "", fmt.Errorf("OneLibrary (exportLibrary.db) was not found on %s", mount)
+		}
+		selected = []sourceFile{{kind: kindOneLibrary, rel: one.rel, path: one.path}}
+	case opt.Source != "":
+		return nil, "", fmt.Errorf("unknown source kind %q", opt.Source)
+	case opt.ForcePDB:
 		if pdb == nil {
 			return nil, "", fmt.Errorf("--pdb was specified but export.pdb was not found on %s", mount)
 		}

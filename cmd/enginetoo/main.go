@@ -8,28 +8,42 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/Cd1s/EngineX-OS/internal/gui"
 	"github.com/Cd1s/EngineX-OS/pkg/rbconvert"
 )
 
 func main() {
 	var (
-		drive    = flag.String("drive", "", "Path to mounted USB/SD drive containing PIONEER/rekordbox export (required)")
+		drive    = flag.String("drive", "", "Path to mounted USB/SD drive containing PIONEER/rekordbox export (CLI mode; omit to open the GUI)")
+		guiMode  = flag.String("gui", "auto", "GUI mode when --drive is omitted: auto, native, or browser")
 		forcePDB = flag.Bool("pdb", false, "Force using Device Library export.pdb instead of OneLibrary exportLibrary.db")
 		keepTemp = flag.Bool("keep-temp", false, "Keep temporary build directory for debugging")
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "enginetoo converts a Rekordbox USB export to an Engine DJ library.\n\n")
-		fmt.Fprintf(os.Stderr, "It reads the Rekordbox export (OneLibrary exportLibrary.db by default, or export.pdb),\n")
-		fmt.Fprintf(os.Stderr, "builds a fresh Engine Library in a temporary directory, then replaces only\n")
-		fmt.Fprintf(os.Stderr, "Engine Library/Database2 and Engine Library/Artwork on the drive.\n")
-		fmt.Fprintf(os.Stderr, "PIONEER/rekordbox files are never modified, so Rekordbox and Engine can coexist.\n\n")
-		fmt.Fprintf(os.Stderr, "Usage:\n  enginetoo --drive <path> [--pdb] [--keep-temp]\n\n")
+		fmt.Fprintf(os.Stderr, "Without --drive it opens a native GUI window (or a browser GUI with --gui=browser).\n")
+		fmt.Fprintf(os.Stderr, "With --drive it runs headless: it reads the Rekordbox export (OneLibrary\nexportLibrary.db by default, or export.pdb), builds a fresh Engine Library in a\ntemporary directory, then replaces only Engine Library/Database2 and Engine\nLibrary/Artwork on the drive. PIONEER/rekordbox files are never modified, so\nRekordbox and Engine can coexist.\n\n")
+		fmt.Fprintf(os.Stderr, "Usage:\n  enginetoo [--gui=auto|native|browser] [--pdb] [--keep-temp]\n  enginetoo --drive <path> [--pdb] [--keep-temp]\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 	if *drive == "" {
-		flag.Usage()
-		os.Exit(2)
+		var err error
+		switch *guiMode {
+		case "auto":
+			err = gui.Run()
+		case "native":
+			err = gui.RunNative()
+		case "browser":
+			err = gui.RunBrowser()
+		default:
+			err = fmt.Errorf("unknown --gui mode %q (want auto, native, or browser)", *guiMode)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -1,6 +1,6 @@
 # enginetoo
 
-Standalone CLI tool that converts a Rekordbox-prepared USB/SD drive into an Engine DJ library, while keeping the Rekordbox export intact.
+Standalone tool (minimal GUI or CLI) that converts a Rekordbox-prepared USB/SD drive into an Engine DJ library, while keeping the Rekordbox export intact.
 
 Both databases can coexist on the same drive:
 
@@ -30,7 +30,9 @@ The Engine database is built in a local temporary directory and copied to the dr
 
 - A Rekordbox-exported USB/SD drive mounted on your computer (the drive must contain `PIONEER/rekordbox/exportLibrary.db` or `PIONEER/rekordbox/export.pdb`).
 - The drive must be writable.
-- For building from source: Go installed (use a recent Go version compatible with `go.mod`; CGO is not required).
+- For building from source: Go installed (use a recent Go version compatible with `go.mod`).
+  - Native GUI build (`-tags native`): requires CGO and the OS webview libraries (see [Build from source](#build-from-source)).
+  - Browser GUI / headless CLI build (no tags): CGO is not required.
 
 ## Download / Build
 
@@ -47,31 +49,56 @@ git clone <this-repo-url>
 cd enginetoo
 ```
 
-Build a native binary on the same OS/arch:
+The native window uses [Wails](https://wails.io) (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). Because macOS and Linux webview bindings use CGO, **build natively on the target OS/arch** — cross-compiling to macOS or Linux is not supported for `-tags native`.
 
-```sh
-go build -trimpath -ldflags="-s -w" -o enginetoo ./cmd/enginetoo
+#### Windows (native window)
+
+Requires Go and the WebView2 runtime (preinstalled on Windows 10/11). No C toolchain needed.
+
+PowerShell:
+
+```powershell
+go build -tags "native production" -trimpath -ldflags="-s -w -H windowsgui" -o enginetoo.exe ./cmd/enginetoo
 ```
 
-Cross-compile (from macOS/Linux/Windows shell with Go installed):
+#### macOS (native window)
+
+Install the Xcode command-line tools, then build for your Mac's architecture:
 
 ```sh
-# Windows (x64)
+xcode-select --install
+go build -tags "native production" -trimpath -ldflags="-s -w" -o enginetoo ./cmd/enginetoo
+```
+
+#### Linux (native window)
+
+Install GTK3 and WebKitGTK development packages (Ubuntu/Debian; equivalents on other distros):
+
+```sh
+sudo apt install build-essential libgtk-3-dev libwebkit2gtk-4.1-dev
+go build -tags "native production webkit2_41" -trimpath -ldflags="-s -w" -o enginetoo ./cmd/enginetoo
+```
+
+On older distros with WebKitGTK 4.0, drop `webkit2_41` and install `libwebkit2gtk-4.0-dev` instead.
+
+Notes: Wails requires either `production` (release build) or `dev` (development build with devtools) in `-tags`.
+
+#### Browser GUI or headless CLI only (no native deps, CGO not required)
+
+```sh
+# Local OS/arch
+go build -trimpath -ldflags="-s -w" -o enginetoo ./cmd/enginetoo
+
+# Cross-compile (from macOS/Linux/Windows shell with Go installed)
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo.exe ./cmd/enginetoo
-
-# macOS Apple Silicon
 GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-darwin-arm64 ./cmd/enginetoo
-
-# macOS Intel
 GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-darwin-amd64 ./cmd/enginetoo
-
-# Linux (x64)
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o enginetoo-linux-amd64 ./cmd/enginetoo
 ```
 
 Notes:
 
-- `CGO_ENABLED=0` produces a static Go binary (no C toolchain needed).
+- These no-tag builds use the browser GUI by default; pass `--gui=native` on them for a clear message about rebuilding with `-tags native`.
 - On Windows PowerShell, set env vars like this:
 
 ```powershell
@@ -81,16 +108,20 @@ go build -trimpath -ldflags="-s -w" -o enginetoo.exe ./cmd/enginetoo
 
 ## Run without building a binary (Go installed)
 
-You can run directly from source:
+You can run directly from source with the browser GUI or CLI:
 
 ```sh
-go run ./cmd/enginetoo --drive "/Volumes/REKORDBOX"
+go run ./cmd/enginetoo                              # browser GUI
+go run -tags "native dev" ./cmd/enginetoo           # native window (macOS; Linux add webkit2_41)
+go run ./cmd/enginetoo --drive "/Volumes/REKORDBOX" # headless CLI
 ```
 
 Windows PowerShell:
 
 ```powershell
-go run ./cmd/enginetoo --drive E:```
+go run -tags "native dev" ./cmd/enginetoo
+go run ./cmd/enginetoo --drive E:\
+```
 
 ## Run on macOS
 
@@ -157,12 +188,22 @@ If Windows SmartScreen warns about an unsigned executable, click **More info** a
 ## Usage
 
 ```text
-enginetoo --drive <path> [--pdb] [--keep-temp]
+enginetoo [--gui=auto|native|browser] [--pdb] [--keep-temp]   # GUI (default)
+enginetoo --drive <path> [--pdb] [--keep-temp]                 # CLI / headless
 ```
+
+Running with no `--drive` opens the GUI: a native window when built with `-tags native`,
+or a browser window otherwise (`--gui=browser` forces the browser GUI). It scans mounted
+drives for `PIONEER/rekordbox` exports and lists each database separately next to
+the drive letter (for example `E: - OneLibrary` and `E: - Device Library`), with a
+progress bar and **Convert** / **Cancel** buttons below. **Convert** stays disabled
+when no compatible USB stick is present or while a conversion is running.
+In browser mode the UI uses only the local loopback address (`127.0.0.1`); nothing is sent online.
 
 Options:
 
-- `--drive <path>`: path to the mounted USB/SD drive root (required). This should be the volume that contains `PIONEER/rekordbox/...`.
+- `--gui <mode>`: `auto` (native if `-tags native`, else browser), `native`, or `browser`. Ignored with `--drive`.
+- `--drive <path>`: path to the mounted USB/SD drive root. When set, runs headless instead of opening the GUI. This should be the volume that contains `PIONEER/rekordbox/...`.
 - `--pdb`: force using `PIONEER/rekordbox/export.pdb` (Device Library) instead of OneLibrary.
 - `--keep-temp`: keep the local temporary build directory for debugging.
 
