@@ -1,85 +1,65 @@
 package dbhealer
 
 import (
-	"database/sql"
-	"fmt"
+	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
+	"sync"
 	"testing"
-
-	"github.com/Cd1s/EngineX-OS/internal/testlibrary"
 )
 
-const s18RaceDetector = false
+// Standalone-extract test helpers, kept here because their upstream homes
+// (own_analysis_test.go, reserve_bridge_test.go) belong to deck-only packages.
 
-func mustExec(t *testing.T, db *sql.DB, q string, args ...any) {
-	t.Helper()
-	if _, err := db.Exec(q, args...); err != nil {
-		t.Fatalf("%s: %v", q, err)
+// quickCuesBlobs is quickCues with eight pads, the first at pos (-1: unset), and the main cue.
+func quickCuesBlobs(pos float64, moved bool) []byte {
+	raw := []byte{0, 0, 0, 0, 0, 0, 0, 8}
+	for i := 0; i < 8; i++ {
+		b := make([]byte, 13)
+		putBEFloat(b[1:9], map[bool]float64{true: pos, false: -1}[i == 0])
+		raw = append(raw, b...)
 	}
+	tail := make([]byte, 17)
+	putBEFloat(tail[:8], 1000)
+	putBEFloat(tail[9:], 1000)
+	if moved {
+		tail[8] = 1
+	}
+	return EncodeQCompress(append(raw, tail...))
 }
 
-func newLibrary(t *testing.T) (*sql.DB, string) {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "m.db")
-	schema, err := os.ReadFile("testdata/engine-5.0.4.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	empty := testlibrary.Prepared(t, "dbhealer", strings.ReplaceAll(string(schema), "CREATE TABLE sqlite_sequence(name,seq);", ""),
-		"INSERT INTO Information(uuid,schemaVersionMajor,schemaVersionMinor,schemaVersionPatch) VALUES('test-library',3,0,2)")
-	if err := os.WriteFile(path, empty, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db.SetMaxOpenConns(1)
-	mustExec(t, db, "PRAGMA foreign_keys=ON")
-	t.Cleanup(func() { db.Close() })
-	return db, path
+// lockedBuffer collects a child's output; the test may read it while the child still writes.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
 }
 
-func track(t *testing.T, db *sql.DB, id int) {
-	t.Helper()
-	mustExec(t, db, "INSERT INTO Track(id,path,isAnalyzed) VALUES(?,?,1)", id, fmt.Sprintf("Music/%d.mp3", id))
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
 }
 
-func stockHistoryMount(t *testing.T) (mount, hm string) {
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// reserve12Volume is a volume whose library is reserve12Library's: mount/Engine Library/Database2/m.db.
+func reserve12Volume(t *testing.T, mount string, seed string) (live string) {
 	t.Helper()
-	db, path := newLibrary(t)
-	track(t, db, 1)
-	db.Close()
-	mount = t.TempDir()
 	dir := filepath.Join(mount, "Engine Library", "Database2")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	blob, err := os.ReadFile(path)
+	raw, err := os.ReadFile(seed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "m.db"), blob, 0o644); err != nil {
+	live = filepath.Join(dir, "m.db")
+	if err = os.WriteFile(live, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	hm = filepath.Join(dir, "hm.db")
-	hdb, err := sql.Open("sqlite", hm)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hdb.SetMaxOpenConns(1)
-	schema, err := os.ReadFile("../../docs/re-report/ENGINE-5.0.4-hm.db-schema.sql")
-	if err != nil {
-		hdb.Close()
-		t.Fatal(err)
-	}
-	mustExec(t, hdb, strings.ReplaceAll(string(schema), "CREATE TABLE sqlite_sequence(name,seq);", ""))
-	mustExec(t, hdb, "INSERT INTO Information(id,uuid,schemaVersionMajor,schemaVersionMinor,schemaVersionPatch) VALUES(1,'hist-s16',3,0,2)")
-	mustExec(t, hdb, "PRAGMA foreign_keys=ON")
-	if err := hdb.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return mount, hm
+	return live
 }

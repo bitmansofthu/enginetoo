@@ -11,11 +11,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/Cd1s/EngineX-OS/internal/audioheader"
+	"github.com/Cd1s/EngineX-OS/internal/lazyre"
 	"github.com/Cd1s/EngineX-OS/pkg/rbstate"
 	_ "modernc.org/sqlite"
 )
@@ -50,7 +50,7 @@ type MP3GridReport struct {
 	Interrupted bool `json:"interrupted,omitempty"`
 }
 
-var engineXMP3CommentRe = regexp.MustCompile(`^\[\d+k\] MP3 \d+ Hz; FLAC unavailable$`)
+var engineXMP3CommentRe = lazyre.New(`^\[\d+k\] MP3 \d+ Hz; FLAC unavailable$`)
 
 func isEngineXMP3Path(p string) bool {
 	for _, prefix := range []string{"../Music/Stream/", "Music/Stream/", "../Stream/", "Stream/", "../Wi-Fi Drop/", "Wi-Fi Drop/"} {
@@ -70,11 +70,15 @@ func pathWritable(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	ro, err := readOnlyMount(filepath.Dir(path))
+	if err != nil {
+		return false, err
+	}
 	d, err := os.Stat(filepath.Dir(path))
 	if err != nil {
 		return false, err
 	}
-	return s.Mode().Perm()&0o222 != 0 && d.Mode().Perm()&0o222 != 0, nil
+	return !ro && s.Mode().Perm()&0o222 != 0 && d.Mode().Perm()&0o222 != 0, nil
 }
 
 func hasMP3GridStamp(path string) bool {
